@@ -1,0 +1,31 @@
+NeoMotion ESP32 Firmware Plan
+
+Build the ESP32 firmware in layers, starting with sensor bring-up and serial verification before adding BLE transport. The first milestone should prioritize a sensor bring-up prototype, with BLE-only transport designed in from the start but not implemented before basic acquisition is stable. Pin assignments are currently undecided, so the firmware should keep hardware mapping centralized and easy to change.
+
+Steps
+1. Define the firmware architecture and data flow around four modules: sensor acquisition, signal processing, BLE transport, and packet framing. Keep src/main.cpp as a thin orchestrator and move real behavior into separate modules.
+2. Add configuration surfaces for ESP32 hardware mapping and sampling settings, including I2C pins, ADC pin for AD8232, sampling intervals, device identifiers, and BLE service/characteristic IDs. Centralize these values so later hardware changes do not require rewiring the whole firmware.
+3. Implement sensor bring-up for MAX30102 and MPU6050 on I2C plus AD8232 ADC sampling. Focus on successful initialization, repeatable raw reads, and basic signal sanity checks rather than advanced analytics.
+4. Add a lightweight runtime loop or task scheduler that reads sensors at their target rates, buffers readings, and logs status over Serial for early verification. Include explicit handling for sensor disconnects, bad reads, and timing overruns.
+5. Introduce BLE-only transport using a single compact notification payload for combined maternal and fetal telemetry. Start with a stable, versioned packet format that can carry raw and derived values without breaking the app later.
+6. Add minimal on-device feature extraction and alert hooks only after the raw acquisition path is stable. Keep first-pass logic simple, such as signal quality flags and threshold-based warnings, so the AI layer can remain the primary analysis engine.
+7. Create validation coverage for packet framing and any non-hardware logic that can be tested on the host or in PlatformIO tests. Use Serial logs and staged sensor bring-up for hardware verification.
+
+Relevant files
+- /home/goaty/Documents/PlatformIO/Projects/neo_motion/platformio.ini - add dependencies, build flags, and any ESP32-specific settings.
+- /home/goaty/Documents/PlatformIO/Projects/neo_motion/src/main.cpp - replace the template with firmware bootstrap and loop orchestration.
+- /home/goaty/Documents/PlatformIO/Projects/neo_motion/src/ - add sensor, BLE, framing, and configuration modules.
+- /home/goaty/Documents/PlatformIO/Projects/neo_motion/lib/ - optional place for reusable drivers if the codebase grows.
+- /home/goaty/Documents/PlatformIO/Projects/neo_motion/test/ - host-side tests for packet framing and parsing.
+
+Verification
+1. Confirm the firmware builds in PlatformIO after each module is introduced.
+2. Verify Serial output shows stable initialization for MAX30102, MPU6050, and AD8232 before enabling BLE.
+3. Validate that the BLE characteristic emits the intended packet format and that a client can subscribe successfully.
+4. Check that sensor dropouts or invalid reads are reported clearly rather than silently ignored.
+
+Decisions
+- First milestone is sensor bring-up, not production analytics.
+- Transport scope is BLE only for now.
+- Pin assignment will be centralized in firmware rather than assumed fixed.
+- The AI layer remains external; on-device logic should stay lightweight.
