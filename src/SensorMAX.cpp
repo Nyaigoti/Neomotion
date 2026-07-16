@@ -12,3 +12,15 @@ bool SensorMAX::init(TwoWire *wire) {
     particleSensor.setup(60, 4, 2, 100, 411, 4096); 
     return true;
 }
+
+bool SensorMAX::readData(uint32_t &ir, uint32_t &red) {
+    // Check if there is new data in the FIFO
+    particleSensor.check(); 
+    if (particleSensor.available()) {
+        ir = particleSensor.getFIFOIR();
+        red = particleSensor.getFIFORed();
+        particleSensor.nextSample(); // Move to next sample in FIFO
+        return true;
+    }
+    return false; // No new data available yet
+}

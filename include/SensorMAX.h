@@ -5,7 +5,7 @@
 class SensorMAX {
 public:
     bool init(TwoWire *wire);
-    // TODO: Add data reading methods in Phase 2
+    bool readData(uint32_t &ir, uint32_t &red);
 
 private:
     MAX30105 particleSensor;

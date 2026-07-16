@@ -6,7 +6,7 @@
 class SensorMPU {
 public:
     bool init(TwoWire *wire);
-    // TODO: Add data reading methods in Phase 2
+    bool readData(float &accX, float &accY, float &accZ, float &gyroX, float &gyroY, float &gyroZ);
 
 private:
     Adafruit_MPU6050 mpu;
