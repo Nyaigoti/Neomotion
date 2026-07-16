@@ -1,31 +1,51 @@
-NeoMotion ESP32 Firmware Plan
+# NeoMotion Firmware Implementation Plan
 
-Build the ESP32 firmware in layers, starting with sensor bring-up and serial verification before adding BLE transport. The first milestone should prioritize a sensor bring-up prototype, with BLE-only transport designed in from the start but not implemented before basic acquisition is stable. Pin assignments are currently undecided, so the firmware should keep hardware mapping centralized and easy to change.
+## 1. Overview
+The NeoMotion firmware will run on an ESP32 and continuously acquire data from three primary sensors:
+- **MPU6050** (Fetal movement) via I2C0 (SDA: 21, SCL: 22)
+- **MAX30102** (Maternal Heart Rate & SpO₂) via I2C1 (SDA: 16, SCL: 17)
+- **AD8232** (Maternal ECG) via Analog & Digital GPIOs (OUT: 34, LO+: 25, LO-: 26, SDN: 27)
 
-Steps
-1. Define the firmware architecture and data flow around four modules: sensor acquisition, signal processing, BLE transport, and packet framing. Keep src/main.cpp as a thin orchestrator and move real behavior into separate modules.
-2. Add configuration surfaces for ESP32 hardware mapping and sampling settings, including I2C pins, ADC pin for AD8232, sampling intervals, device identifiers, and BLE service/characteristic IDs. Centralize these values so later hardware changes do not require rewiring the whole firmware.
-3. Implement sensor bring-up for MAX30102 and MPU6050 on I2C plus AD8232 ADC sampling. Focus on successful initialization, repeatable raw reads, and basic signal sanity checks rather than advanced analytics.
-4. Add a lightweight runtime loop or task scheduler that reads sensors at their target rates, buffers readings, and logs status over Serial for early verification. Include explicit handling for sensor disconnects, bad reads, and timing overruns.
-5. Introduce BLE-only transport using a single compact notification payload for combined maternal and fetal telemetry. Start with a stable, versioned packet format that can carry raw and derived values without breaking the app later.
-6. Add minimal on-device feature extraction and alert hooks only after the raw acquisition path is stable. Keep first-pass logic simple, such as signal quality flags and threshold-based warnings, so the AI layer can remain the primary analysis engine.
-7. Create validation coverage for packet framing and any non-hardware logic that can be tested on the host or in PlatformIO tests. Use Serial logs and staged sensor bring-up for hardware verification.
+The collected data will be transmitted in real-time over Bluetooth Low Energy (BLE) to a client application for AI-based analysis.
 
-Relevant files
-- /home/goaty/Documents/PlatformIO/Projects/neo_motion/platformio.ini - add dependencies, build flags, and any ESP32-specific settings.
-- /home/goaty/Documents/PlatformIO/Projects/neo_motion/src/main.cpp - replace the template with firmware bootstrap and loop orchestration.
-- /home/goaty/Documents/PlatformIO/Projects/neo_motion/src/ - add sensor, BLE, framing, and configuration modules.
-- /home/goaty/Documents/PlatformIO/Projects/neo_motion/lib/ - optional place for reusable drivers if the codebase grows.
-- /home/goaty/Documents/PlatformIO/Projects/neo_motion/test/ - host-side tests for packet framing and parsing.
+## 2. Phase 1: Hardware & Library Initialization
+*   **Libraries:** Utilize existing `Adafruit MPU6050` and `SparkFun MAX3010x` libraries. We will also include `BLEDevice.h` and standard FreeRTOS headers.
+*   **I2C Configuration:** Initialize two separate `TwoWire` instances to prevent bus contention and simplify routing:
+    *   `Wire` (I2C0) for MPU6050.
+    *   `Wire1` (I2C1) for MAX30102.
+*   **GPIO Configuration:** Set pin modes for the AD8232:
+    *   `GPIO 34` (OUT) as Analog Input.
+    *   `GPIO 25` (LO+) and `GPIO 26` (LO-) as Digital Inputs.
+    *   `GPIO 27` (SDN) as Digital Output (pulled HIGH to enable).
 
-Verification
-1. Confirm the firmware builds in PlatformIO after each module is introduced.
-2. Verify Serial output shows stable initialization for MAX30102, MPU6050, and AD8232 before enabling BLE.
-3. Validate that the BLE characteristic emits the intended packet format and that a client can subscribe successfully.
-4. Check that sensor dropouts or invalid reads are reported clearly rather than silently ignored.
+## 3. Phase 2: Sensor Data Acquisition
+*   **MPU6050 (Fetal Movement):**
+    *   Initialize the sensor and set appropriate accelerometer and gyroscope ranges.
+    *   Create a function to read and format X, Y, Z acceleration and gyroscope data.
+*   **MAX30102 (Maternal HR & SpO₂):**
+    *   Initialize the sensor with appropriate LED brightness and sampling averaging to balance power and accuracy.
+    *   Create a function to retrieve IR and Red LED readings.
+*   **AD8232 (Maternal ECG):**
+    *   Create a function to check `LO+` and `LO-` for leads-off conditions.
+    *   Read the analog value from `GPIO 34` using `analogRead()` if the leads are correctly attached.
 
-Decisions
-- First milestone is sensor bring-up, not production analytics.
-- Transport scope is BLE only for now.
-- Pin assignment will be centralized in firmware rather than assumed fixed.
-- The AI layer remains external; on-device logic should stay lightweight.
+## 4. Phase 3: Bluetooth Low Energy (BLE) Integration
+*   **BLE Server Setup:** Initialize the ESP32 as a BLE Server with a distinct device name (e.g., `NeoMotion_Belt`).
+*   **Service & Characteristics:**
+    *   Create a custom Service UUID.
+    *   Create separate Characteristics for each data type (or a single multiplexed Characteristic to maximize throughput):
+        *   `Characteristic 1`: ECG Data (Needs high frequency).
+        *   `Characteristic 2`: SpO₂ / HR Data.
+        *   `Characteristic 3`: Fetal Movement (IMU) Data.
+*   **Notifications:** Enable notifications so the ESP32 can continuously push data to the connected client app without polling.
+
+## 5. Phase 4: FreeRTOS Task Management (Concurrency)
+To ensure that the high-speed ECG data isn't blocked by I2C reads or BLE transmissions, we will leverage FreeRTOS:
+*   **Task 1: ECG Sampling (Core 1):** Runs at a high frequency (e.g., 100-250 Hz) to capture clean ECG waveforms.
+*   **Task 2: I2C Sensors (Core 0/1):** Polls the MPU6050 and MAX30102 at a moderate frequency (e.g., 50 Hz).
+*   **Task 3: BLE Transmission:** Monitors queues populated by the sensor tasks and pushes notifications out over BLE.
+
+## 6. Phase 5: Testing and Refinement
+*   Verify individual sensor readings via the Serial Monitor.
+*   Connect a BLE client (like nRF Connect or a custom app) and verify data formatting and transmission rates.
+*   Optimize task delays and I2C speeds if bottlenecks are identified.
