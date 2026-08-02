@@ -6,8 +6,8 @@
 // ==========================================
 
 // I2C0 Pins for MPU6050 (Fetal Movement)
-#define MPU_SDA 21
-#define MPU_SCL 22
+#define MPU_SDA 22
+#define MPU_SCL 21
 
 // I2C1 Pins for MAX30102 (HR / SpO2)
 #define MAX_SDA 16

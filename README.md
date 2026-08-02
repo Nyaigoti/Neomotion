@@ -26,8 +26,8 @@ The system utilizes an RTOS (Real-Time Operating System) architecture to simulta
 | :--- | :--- | :--- |
 | **VCC** | **3V3** | Use 5V/VIN only if your MPU6050 has an onboard voltage regulator. |
 | **GND** | **GND** | Common ground. |
-| **SCL** | **GPIO 22** | Default I2C0 Clock. |
-| **SDA** | **GPIO 21** | Default I2C0 Data. |
+| **SCL** | **GPIO 21** | Default I2C0 Clock. |
+| **SDA** | **GPIO 22** | Default I2C0 Data. |
 
 *(Note: Leave INT, AD0, XDA, and XCL disconnected unless specifically needed. AD0 pulled HIGH changes the I2C address to 0x69 instead of 0x68).*
 

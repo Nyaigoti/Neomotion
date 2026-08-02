@@ -3,6 +3,7 @@
 
 void BLEManager::ServerCallbacks::onConnect(BLEServer* pServer) {
     manager->deviceConnected = true;
+    manager->connectionTime = millis();
     Serial.println("BLE Client Connected!");
 }
 
@@ -79,5 +80,5 @@ void BLEManager::updateMPU(float accX, float accY, float accZ, float gyroX, floa
 }
 
 bool BLEManager::isConnected() {
-    return deviceConnected;
+    return deviceConnected && (millis() - connectionTime > 2000);
 }

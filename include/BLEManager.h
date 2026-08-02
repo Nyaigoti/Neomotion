@@ -19,6 +19,7 @@ private:
     BLECharacteristic* pCharacteristicMAX = nullptr;
     BLECharacteristic* pCharacteristicMPU = nullptr;
     bool deviceConnected = false;
+    unsigned long connectionTime = 0;
     
     class ServerCallbacks: public BLEServerCallbacks {
         BLEManager* manager;
